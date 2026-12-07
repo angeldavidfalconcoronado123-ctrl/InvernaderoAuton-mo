@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estación de Monitoreo — Invernadero ESP32</title>
+  <style>
+    :root {
+      --bg: #f4fbf6;
+      --card: #ffffff;
+      --card-2: #ecfdf3;
+      --border: #bbf7d0;
+      --border-strong: #4ade80;
+      --text: #0f2918;
+      --muted: #4b6b56;
+      --green-dark: #15803d;
+      --green-main: #16a34a;
+      --green-bright: #22c55e;
+      --green-soft: #dcfce7;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, #e8f8ee 0%, var(--bg) 55%, #ffffff 100%);
+      color: var(--text);
+      padding: 24px 16px 48px;
+    }
+
+    .contenedor {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    /* Barra superior con botón de regreso verde y blanco */
+    .barra-superior {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .btn-regresar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background-color: #ffffff;
+      color: var(--green-dark);
+      border: 2px solid var(--green-bright);
+      border-radius: 12px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 4px 12px rgba(21, 128, 61, 0.12);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .btn-regresar:hover {
+      background-color: var(--green-main);
+      color: #ffffff;
+      border-color: var(--green-main);
+      transform: translateX(-2px);
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.24);
+    }
+
+    .btn-regresar:active {
+      transform: translateX(0) scale(0.98);
+    }
+
+    .btn-regresar:focus-visible {
+      outline: 3px solid #86efac;
+      outline-offset: 2px;
+    }
+
+    .icono-flecha {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    .btn-regresar:hover .icono-flecha {
+      transform: translateX(-3px);
+    }
+
+    /* Encabezado */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--green-main);
+      border-radius: 16px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 20px rgba(21, 128, 61, 0.06);
+    }
+
+    .header h1 {
+      margin: 0 0 4px;
+      font-size: 1.5rem;
+      color: var(--green-dark);
+    }
+
+    .subtitulo {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .badge-conexion {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green-soft);
+      color: var(--green-dark);
+      border: 1px solid var(--border-strong);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+
+    .punto {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green-main);
+    }
+
+    /* Grillas */
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 4px 16px rgba(21, 128, 61, 0.05);
+    }
+
+    .card-titulo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--green-dark);
+      margin-bottom: 10px;
+    }
+
+    .dato-principal {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--green-main);
+      margin-bottom: 6px;
+    }
+
+    .detalle {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .ok-texto {
+      color: var(--green-dark);
+      font-weight: 700;
+    }
+
+    /* Modo y controles */
+    .modo-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      background: var(--green-soft);
+      color: var(--green-dark);
+      border: 1px solid var(--border-strong);
+      margin-bottom: 10px;
+    }
+
+    .modo-badge.manual {
+      background: var(--amber-bg);
+      color: #92400e;
+      border-color: #f59e0b;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primario {
+      background: var(--green-main);
+      color: #ffffff;
+    }
+
+    .btn-primario:hover:not(:disabled) {
+      background: var(--green-dark);
+    }
+
+    .btn-verde {
+      background: var(--green-dark);
+      color: #ffffff;
+    }
+
+    .btn-verde:hover:not(:disabled) {
+      background: #14532d;
+    }
+
+    .btn-neutro {
+      background: #ffffff;
+      color: var(--green-dark);
+      border: 1.5px solid var(--border-strong);
+    }
+
+    .btn-neutro:hover:not(:disabled) {
+      background: var(--card-2);
+    }
+
+    .fila-carga {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+
+    .fila-carga:last-child {
+      margin-bottom: 0;
+    }
+
+    .estado-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .pill-on {
+      background: var(--green-main);
+      color: #ffffff;
+    }
+
+    .pill-off {
+      background: #ffffff;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    /* Simulador / entrada rápida */
+    .barra-pruebas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .barra-pruebas input {
+      flex: 1;
+      min-width: 220px;
+      background: #ffffff;
+      border: 1.5px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+    }
+
+    code {
+      background: var(--card-2);
+      color: var(--green-dark);
+      padding: 2px 6px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    /* Alertas */
+    .alerta-banner {
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-left: 4px solid transparent;
+    }
+
+    .alerta-temp {
+      background: var(--amber-bg);
+      color: #78350f;
+      border-left-color: var(--amber);
+    }
+
+    .alerta-riego {
+      background: var(--green-soft);
+      color: var(--green-dark);
+      border-left-color: var(--green-main);
+    }
+
+    .alerta-critica {
+      background: var(--red-bg);
+      color: #991b1b;
+      border-left-color: var(--red);
+    }
+
+    .historial-lista {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .historial-lista li {
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="contenedor">
+    <!-- Navegación a página de inicio -->
+    <nav class="barra-superior" aria-label="Navegación principal">
+      <a href="pagina principal invernadero.html" class="btn-regresar" aria-label="Volver a la página de inicio">
+        <svg class="icono-flecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+        <span>Inicio</span>
+      </a>
+    </nav>
+
+    <!-- Encabezado -->
+    <header class="header">
+      <div>
+        <h1>🌱 Estación de Monitoreo — Invernadero ESP32</h1>
+        <p class="subtitulo">Escala 40 × 30 × 30 cm · Temperatura · Humedad · Nivel de Agua · Relevadores y Alertas</p>
+      </div>
+      <div class="badge-conexion" id="badgeConexion">
+        <span class="punto"></span>
+        <span id="textoConexion">ESP32 Conectado</span>
+      </div>
+    </header>
+
+    <!-- Variables principales -->
+    <section class="grid-3">
+      <div class="card">
+        <div class="card-titulo">
+          <span>🌡️ Aire (DHT11)</span>
+          <span id="ultimaHora" style="font-size:0.8rem;">--:--:--</span>
+        </div>
+        <div class="dato-principal" id="tempAire">29.5 °C</div>
+        <div class="detalle">
+          Humedad: <strong id="humAire">58 %</strong> · <span class="ok-texto" id="estadoHumAire">Humedad dentro de rango</span><br />
+          Ventilador: &gt;28 °C ON / &lt;26 °C OFF
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-titulo">
+          <span>🪴 Suelo / Humedad</span>
+          <span id="humSueloEtiqueta" style="font-size:0.8rem;">Sustrato</span>
+        </div>
+        <div class="dato-principal" id="tempSuelo">25.0 °C</div>
+        <div class="detalle">
+          Humedad suelo: <strong id="humSuelo">32 %</strong><br />
+          Riego auto si suelo &gt; 24 °C o humedad &lt; 35 % y hay agua
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-titulo">
+          <span>💧 Agua / Depósito (HC-SR04)</span>
+          <span style="font-size:0.8rem;">Reserva</span>
+        </div>
+        <div class="dato-principal" id="nivelAgua">12.0 cm</div>
+        <div class="detalle">
+          <span class="ok-texto" id="estadoAgua">Nivel OK · Bomba habilitada</span><br />
+          Alerta si nivel &lt; 4.0 cm
+        </div>
+      </div>
+    </section>
+
+    <!-- Modo de operación y relevadores -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-titulo"><span>⚙️ Modo de Operación</span></div>
+        <div class="modo-badge" id="badgeModo">AUTOMÁTICO</div>
+        <div class="detalle" style="margin-bottom:14px;">
+          Servidor ESP32: <code id="urlServidor">http://localhost:8080</code><br />
+          <span id="ayudaModo">El sistema controla automáticamente ventilador y bomba según los sensores.</span>
+        </div>
+        <button class="btn btn-primario" id="btnModo" type="button">Cambiar a Manual</button>
+
+        <div class="barra-pruebas">
+          <input
+            id="jsonEntrada"
+            type="text"
+            placeholder='{"tempAire":30.2,"humAire":60,"tempSuelo":25.5,"humSuelo":28,"nivelAgua":11.5,"luz":true}'
+          />
+          <button class="btn btn-verde" id="btnAplicarJson" type="button">Enviar lectura</button>
+          <button class="btn btn-neutro" id="btnCicloAuto" type="button">Simular ciclo</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-titulo">
+          <span>🔌 Cargas (Relevadores)</span>
+          <span id="notaControl" style="font-size:0.8rem;">Solo en modo Manual</span>
+        </div>
+
+        <div class="fila-carga">
+          <div>
+            <strong>💦 Bomba (MOT-300):</strong>
+            <span class="estado-pill pill-on" id="pillBomba">ON</span>
+          </div>
+          <button class="btn btn-neutro" id="btnBomba" type="button" disabled>Alternar</button>
+        </div>
+
+        <div class="fila-carga">
+          <div>
+            <strong>🌀 Ventilador (12V):</strong>
+            <span class="estado-pill pill-on" id="pillVent">ON</span>
+          </div>
+          <button class="btn btn-neutro" id="btnVent" type="button" disabled>Alternar</button>
+        </div>
+
+        <div class="fila-carga">
+          <div>
+            <strong>💡 Luz LED (12V):</strong>
+            <span class="estado-pill pill-off" id="pillLuz">OFF</span>
+          </div>
+          <button class="btn btn-neutro" id="btnLuz" type="button" disabled>Alternar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alertas y registro -->
+    <section class="card">
+      <div class="card-titulo">
+        <span>🚨 Alertas Enviadas por el ESP32</span>
+        <button class="btn btn-neutro" id="btnLimpiarAlertas" type="button" style="padding:5px 10px;font-size:0.78rem;">
+          Limpiar historial
+        </button>
+      </div>
+      <div id="contenedorAlertas"></div>
+      <ul class="historial-lista" id="historialAlertas"></ul>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "invernadero_esp32_estado_v2";
+
+    let estado = {
+      modo: "AUTO",
+      tempAire: 29.5,
+      humAire: 58,
+      tempSuelo: 25.0,
+      humSuelo: 32,
+      nivelAgua: 12.0,
+      bomba: true,
+      ventilador: true,
+      luz: false,
+      ultimaLectura: "16:38:39",
+      historial: []
+    };
+
+    const guardado = localStorage.getItem(STORAGE_KEY);
+    if (guardado) {
+      try {
+        estado = { ...estado, ...JSON.parse(guardado) };
+      } catch (e) {}
+    }
+
+    function horaActual() {
+      return new Date().toTimeString().slice(0, 8);
+    }
+
+    function registrarAlerta(mensaje) {
+      const entrada = `${horaActual()} — ${mensaje}`;
+      if (estado.historial[0] !== entrada) {
+        estado.historial.unshift(entrada);
+        estado.historial = estado.historial.slice(0, 8);
+      }
+    }
+
+    function evaluarSistema() {
+      estado.ultimaLectura = horaActual();
+
+      if (estado.modo === "AUTO") {
+        if (estado.tempAire > 28.0) {
+          estado.ventilador = true;
+        } else if (estado.tempAire < 26.0) {
+          estado.ventilador = false;
+        }
+
+        const hayAgua = estado.nivelAgua >= 4.0;
+        if (!hayAgua) {
+          estado.bomba = false;
+        } else if (estado.tempSuelo > 24.0 || estado.humSuelo < 35) {
+          estado.bomba = true;
+        } else {
+          estado.bomba = false;
+        }
+      }
+
+      const alertasActivas = [];
+
+      if (estado.tempAire > 28.0) {
+        const msg = `ALERTA TEMPERATURA: Aire elevado (${estado.tempAire.toFixed(1)} °C > 28.0 °C).`;
+        alertasActivas.push({ texto: msg, clase: "alerta-temp" });
+        registrarAlerta(msg);
+      }
+
+      if (estado.nivelAgua < 4.0) {
+        const msg = `ALERTA NIVEL DE AGUA: Depósito bajo (${estado.nivelAgua.toFixed(1)} cm < 4.0 cm). Bomba bloqueada.`;
+        alertasActivas.push({ texto: msg, clase: "alerta-critica" });
+        registrarAlerta(msg);
+      } else if (estado.bomba) {
+        const msg = `RIEGO ACTIVO: Suelo a ${estado.tempSuelo.toFixed(1)} °C / ${estado.humSuelo}% con agua disponible (${estado.nivelAgua.toFixed(1)} cm).`;
+        alertasActivas.push({ texto: msg, clase: "alerta-riego" });
+        registrarAlerta(msg);
+      }
+
+      renderizar(alertasActivas);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+    }
+
+    function setPill(el, activo) {
+      el.textContent = activo ? "ON" : "OFF";
+      el.className = "estado-pill " + (activo ? "pill-on" : "pill-off");
+    }
+
+    function renderizar(alertasActivas = []) {
+      document.getElementById("ultimaHora").textContent = estado.ultimaLectura;
+      document.getElementById("tempAire").textContent = `${estado.tempAire.toFixed(1)} °C`;
+      document.getElementById("humAire").textContent = `${estado.humAire} %`;
+      document.getElementById("tempSuelo").textContent = `${estado.tempSuelo.toFixed(1)} °C`;
+      document.getElementById("humSuelo").textContent = `${estado.humSuelo} %`;
+      document.getElementById("nivelAgua").textContent = `${estado.nivelAgua.toFixed(1)} cm`;
+
+      const aguaOk = estado.nivelAgua >= 4.0;
+      const elAgua = document.getElementById("estadoAgua");
+      elAgua.textContent = aguaOk ? "Nivel OK · Bomba habilitada" : "Nivel bajo · Bomba bloqueada";
+      elAgua.className = aguaOk ? "ok-texto" : "";
+      elAgua.style.color = aguaOk ? "" : "#dc2626";
+
+      const esManual = estado.modo === "MANUAL";
+      const badgeModo = document.getElementById("badgeModo");
+      badgeModo.textContent = esManual ? "MANUAL" : "AUTOMÁTICO";
+      badgeModo.className = esManual ? "modo-badge manual" : "modo-badge";
+      document.getElementById("btnModo").textContent = esManual ? "Cambiar a Automático" : "Cambiar a Manual";
+      document.getElementById("ayudaModo").textContent = esManual
+        ? "Control manual activo: puedes encender o apagar Bomba, Ventilador y Luz LED."
+        : "El sistema controla automáticamente ventilador y bomba según los sensores.";
+      document.getElementById("notaControl").textContent = esManual ? "Control habilitado" : "Solo en modo Manual";
+
+      document.getElementById("btnBomba").disabled = !esManual || !aguaOk;
+      document.getElementById("btnVent").disabled = !esManual;
+      document.getElementById("btnLuz").disabled = !esManual;
+
+      setPill(document.getElementById("pillBomba"), estado.bomba);
+      setPill(document.getElementById("pillVent"), estado.ventilador);
+      setPill(document.getElementById("pillLuz"), estado.luz);
+
+      const contAlertas = document.getElementById("contenedorAlertas");
+      if (alertasActivas.length === 0) {
+        contAlertas.innerHTML = `<div class="alerta-banner alerta-riego">Sin alertas críticas: condiciones dentro de rango.</div>`;
+      } else {
+        contAlertas.innerHTML = alertasActivas
+          .map((a) => `<div class="alerta-banner ${a.clase}">${a.texto}</div>`)
+          .join("");
+      }
+
+      document.getElementById("historialAlertas").innerHTML = estado.historial
+        .map((item) => `<li>${item}</li>`)
+        .join("");
+    }
+
+    document.getElementById("btnModo").addEventListener("click", () => {
+      estado.modo = estado.modo === "AUTO" ? "MANUAL" : "AUTO";
+      evaluarSistema();
+    });
+
+    document.getElementById("btnBomba").addEventListener("click", () => {
+      if (estado.modo !== "MANUAL" || estado.nivelAgua < 4.0) return;
+      estado.bomba = !estado.bomba;
+      evaluarSistema();
+    });
+
+    document.getElementById("btnVent").addEventListener("click", () => {
+      if (estado.modo !== "MANUAL") return;
+      estado.ventilador = !estado.ventilador;
+      evaluarSistema();
+    });
+
+    document.getElementById("btnLuz").addEventListener("click", () => {
+      if (estado.modo !== "MANUAL") return;
+      estado.luz = !estado.luz;
+      evaluarSistema();
+    });
+
+    document.getElementById("btnAplicarJson").addEventListener("click", () => {
+      const raw = document.getElementById("jsonEntrada").value.trim();
+      if (!raw) return;
+      try {
+        const d = JSON.parse(raw);
+        if (typeof d.tempAire === "number") estado.tempAire = d.tempAire;
+        if (typeof d.humAire === "number") estado.humAire = d.humAire;
+        if (typeof d.tempSuelo === "number") estado.tempSuelo = d.tempSuelo;
+        if (typeof d.humSuelo === "number") estado.humSuelo = d.humSuelo;
+        if (typeof d.nivelAgua === "number") estado.nivelAgua = d.nivelAgua;
+        if (typeof d.luz === "boolean") estado.luz = d.luz;
+        if (typeof d.bomba === "boolean" && estado.modo === "MANUAL") estado.bomba = d.bomba;
+        if (typeof d.ventilador === "boolean" && estado.modo === "MANUAL") estado.ventilador = d.ventilador;
+        evaluarSistema();
+      } catch (e) {
+        alert('Revisa que el JSON tenga formato válido, por ejemplo: {"tempAire":29.5,"nivelAgua":12}');
+      }
+    });
+
+    document.getElementById("btnCicloAuto").addEventListener("click", () => {
+      estado.tempAire = estado.tempAire >= 31 ? 24.5 : Number((estado.tempAire + 1.2).toFixed(1));
+      estado.humSuelo = estado.humSuelo <= 22 ? 60 : estado.humSuelo - 6;
+      estado.nivelAgua = estado.nivelAgua <= 3.5 ? 14.0 : Number((estado.nivelAgua - 1.5).toFixed(1));
+      evaluarSistema();
+    });
+
+    document.getElementById("btnLimpiarAlertas").addEventListener("click", () => {
+      estado.historial = [];
+      evaluarSistema();
+    });
+
+    evaluarSistema();
+  </script>
+</body>
+</html>
